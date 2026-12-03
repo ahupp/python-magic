@@ -66,6 +66,12 @@ that must be installed as well:
 sudo apt-get install libmagic1
 ```
 
+### openSUSE
+
+```
+sudo zypper install libmagic1
+```
+
 ### OSX
 
 - When using Homebrew: `brew install libmagic`
