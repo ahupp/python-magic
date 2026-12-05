@@ -84,6 +84,12 @@ dnf install file-libs
 
 The DLLs that are bundled in the Windows wheels are built from source with the MSYS2 toolchain (mingw32, ucrt64 and clangarm64).
 
+### openSUSE
+
+```
+sudo zypper install libmagic1
+```
+
 ### OSX
 
 The Mac wheels are compiled with maximum backward compatibility.
