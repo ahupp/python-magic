@@ -58,10 +58,11 @@ jobs:
           CIBW_PROJECT_REQUIRES_PYTHON: '==3.12.*'
           # skip PyPy wheels for now
           CIBW_SKIP: pp*
+        # linux i686 has no network on ubuntu-26.04 https://github.com/actions/runner-images/issues/14790
         run: |
           MATRIX_INCLUDE=$(
             {
-              cibuildwheel --print-build-identifiers --platform linux --arch all | jq -nRc '{"only": inputs, "os": "ubuntu-latest"}' \
+              cibuildwheel --print-build-identifiers --platform linux --arch all | jq -nRc '{"only": inputs, "os": "ubuntu-24.04"}' \
               && cibuildwheel --print-build-identifiers --platform macos --arch x86_64 |  jq -nRc '{"only": inputs, "os": "macos-15-intel"}' \
               && cibuildwheel --print-build-identifiers --platform macos --arch arm64 |  jq -nRc '{"only": inputs, "os": "macos-15"}' \
               && cibuildwheel --print-build-identifiers --platform windows --arch x86,AMD64 |  jq -nRc '{"only": inputs, "os": "windows-latest"}' \
