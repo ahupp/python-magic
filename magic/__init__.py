@@ -149,7 +149,7 @@ class Magic:
 
     def from_file(self, filename):
         # raise FileNotFoundException or IOError if the file does not exist
-        os.stat(filename, follow_symlinks=self.flags & MAGIC_SYMLINK)
+        (os.stat if self.flags & MAGIC_SYMLINK else os.lstat)(filename)
 
         with self.lock:
             try:

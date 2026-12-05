@@ -51,6 +51,7 @@ def _lib_candidates():
         "cygwin": _lib_candidates_windows,
         "darwin": _lib_candidates_macos,
         "linux": _lib_candidates_linux,
+        "linux2": _lib_candidates_linux,  # python 2
         "win32": _lib_candidates_windows,
         "sunos5": _lib_candidates_linux,
     }.get(sys.platform)
