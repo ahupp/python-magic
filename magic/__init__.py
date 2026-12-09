@@ -141,7 +141,7 @@ class Magic:
                 # otherwise this string is passed as wchar*
                 # which is not what libmagic expects
                 # NEXTBREAK: only take bytes
-                if type(buf) == str and str != bytes:
+                if isinstance(buf, str) and str != bytes:
                     buf = buf.encode("utf-8", errors="replace")
                 return maybe_decode(magic_buffer(self.cookie, buf))
             except MagicException as e:
