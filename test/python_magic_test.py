@@ -276,6 +276,21 @@ class MagicTest(unittest.TestCase):
         finally:
             magic.magic_buffer = old
 
+    def test_from_buffer_str_subclass(self):
+        # str subclasses (e.g. markupsafe.Markup, Django's SafeString) must be
+        # encoded like plain str, not handed to ctypes as a wchar_t buffer.
+        class StrSubclass(str):
+            pass
+
+        m = magic.Magic(mime=True)
+        script = "#!/bin/sh\necho hello\n"
+        self.assertEqual(
+            m.from_buffer(StrSubclass(script)), m.from_buffer(script)
+        )
+        self.assertNotEqual(
+            m.from_buffer(StrSubclass(script)), "application/octet-stream"
+        )
+
     def test_getparam(self):
         m = magic.Magic(mime=True)
         try:
