@@ -143,7 +143,7 @@ class Magic(object):
         if isinstance(b, bytes):
             return b
         try:  # keep Python 2 compatibility
-            return bytes(b, 'utf-8')
+            return bytes(b, 'utf-8', 'surrogateescape')
         except TypeError:
             return bytes(b)
 

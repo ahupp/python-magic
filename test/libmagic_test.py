@@ -4,6 +4,9 @@ import unittest
 import os
 import magic
 import os.path
+import shutil
+import sys
+import tempfile
 
 # magic_descriptor is broken (?) in centos 7, so don't run those tests
 SKIP_FROM_DESCRIPTOR = bool(os.environ.get("SKIP_FROM_DESCRIPTOR"))
@@ -29,6 +32,13 @@ class MagicTestCase(unittest.TestCase):
     def test_detect_from_filename(self):
         result = magic.detect_from_filename(self.filename)
         self.assert_result(result)
+
+    @unittest.skipUnless(sys.platform == "linux", "requires arbitrary filename bytes")
+    def test_detect_from_filename_surrogateescape(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(os.fsencode(tmp), b"report-\xff.pdf")
+            shutil.copyfile(self.filename, path)
+            self.assert_result(magic.detect_from_filename(os.fsdecode(path)))
 
     def test_detect_from_fobj(self):
         if SKIP_FROM_DESCRIPTOR:
