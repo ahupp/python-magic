@@ -169,6 +169,10 @@ class Magic(object):
         as a buffer or None if an error occurred and the MAGIC_ERROR flag
         is set. A call to errno() will return the numeric error code.
         """
+        # Match Magic.from_buffer: ctypes would pass str as a wide string,
+        # but libmagic expects a byte buffer and its byte length.
+        if isinstance(buf, str) and str != bytes:
+            buf = buf.encode('utf-8', errors='replace')
         return Magic.__tostr(_buffer(self._magic_t, buf, len(buf)))
 
     def error(self):
@@ -342,7 +346,7 @@ def detect_from_fobj(fobj):
 
 
 def detect_from_content(byte_content):
-    '''Detect mime type, encoding and file type from bytes
+    '''Detect mime type, encoding and file type from bytes or UTF-8 encoded text
 
     Returns a `FileMagic` namedtuple.
     '''

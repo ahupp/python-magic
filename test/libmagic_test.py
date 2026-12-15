@@ -48,11 +48,18 @@ class MagicTestCase(unittest.TestCase):
             result = magic.detect_from_fobj(fobj)
         self.assert_result(result)
 
+    @unittest.skipUnless(sys.version_info[0] >= 3, "requires Python 3 str")
+    def test_detect_from_content_text(self):
+        class Text(str):
+            pass
+
+        for text in ("plain text\n", Text("café")):
+            self.assertEqual(
+                magic.detect_from_content(text),
+                magic.detect_from_content(text.encode("utf-8")),
+            )
+
     def test_detect_from_content(self):
-        # differ from upstream by opening file in binary mode,
-        # this avoids hitting a bug in python3+libfile bindings
-        # see https://github.com/ahupp/python-magic/issues/152
-        # for a similar issue
         with open(self.filename, "rb") as fobj:
             result = magic.detect_from_content(fobj.read(4096))
         self.assert_result(result)
