@@ -193,9 +193,11 @@ class MagicTest(unittest.TestCase):
     def test_compat_params_use_size_t(self):
         # libmagic reads and writes setparam/getparam values as a size_t,
         # so the compat module must not truncate them to 32 bits.
+        # On 32-bit platforms size_t itself is 32 bits wide, so use a value that fits.
+        value = 2**33 if sys.maxsize > 2**32 else 2**31
         m = magic.compat.open(magic.compat.MAGIC_NONE)
-        self.assertEqual(0, m.setparam(magic.compat.PARAM_BYTES_MAX, 2**33))
-        self.assertEqual(2**33, m.getparam(magic.compat.PARAM_BYTES_MAX))
+        self.assertEqual(0, m.setparam(magic.compat.PARAM_BYTES_MAX, value))
+        self.assertEqual(value, m.getparam(magic.compat.PARAM_BYTES_MAX))
 
     def test_fs_encoding(self):
         self.assertEqual("utf-8", sys.getfilesystemencoding().lower())
