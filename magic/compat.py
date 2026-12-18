@@ -152,7 +152,7 @@ class Magic(object):
         if isinstance(b, bytes):
             return b
         try:  # keep Python 2 compatibility
-            return bytes(b, 'utf-8')
+            return bytes(b, 'utf-8', 'surrogateescape')
         except TypeError:
             return bytes(b)
 
@@ -253,7 +253,7 @@ class Magic(object):
         Returns the param value if successful and -1 if the parameter
         was unknown.
         """
-        v = c_int()
+        v = c_size_t()
         i = _getparam(self._magic_t, param, byref(v))
         if i == -1:
             return -1
@@ -263,7 +263,7 @@ class Magic(object):
         """
         Returns 0 if successful and -1 if the parameter was unknown.
         """
-        v = c_int(value)
+        v = c_size_t(value)
         return _setparam(self._magic_t, param, byref(v))
 
 
