@@ -299,6 +299,14 @@ class MagicTest(unittest.TestCase):
             m.from_buffer(StrSubclass(script)), "application/octet-stream"
         )
 
+    def test_from_buffer_bytes_like(self):
+        m = magic.Magic(mime=True)
+        with open(os.path.join(self.TESTDATA_DIR, "test.pdf"), "rb") as f:
+            data = f.read()
+        self.assertEqual(m.from_buffer(bytearray(data)), "application/pdf")
+        self.assertEqual(m.from_buffer(memoryview(data)), "application/pdf")
+        self.assertEqual(magic.from_buffer(bytearray(data), mime=True), "application/pdf")
+
     def test_getparam(self):
         m = magic.Magic(mime=True)
         try:

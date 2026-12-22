@@ -173,6 +173,8 @@ class Magic(object):
         # but libmagic expects a byte buffer and its byte length.
         if isinstance(buf, str) and str != bytes:
             buf = buf.encode('utf-8', errors='replace')
+        elif isinstance(buf, (bytearray, memoryview)):
+            buf = bytes(buf)
         return Magic.__tostr(_buffer(self._magic_t, buf, len(buf)))
 
     def error(self):

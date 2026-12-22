@@ -143,6 +143,8 @@ class Magic:
                 # NEXTBREAK: only take bytes
                 if isinstance(buf, str) and str != bytes:
                     buf = buf.encode("utf-8", errors="replace")
+                elif isinstance(buf, (bytearray, memoryview)):
+                    buf = bytes(buf)
                 return maybe_decode(magic_buffer(self.cookie, buf))
             except MagicException as e:
                 return self._handle509Bug(e)
