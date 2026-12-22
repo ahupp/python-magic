@@ -64,6 +64,24 @@ class MagicTestCase(unittest.TestCase):
             result = magic.detect_from_content(fobj.read(4096))
         self.assert_result(result)
 
+    @unittest.skipUnless(hasattr(sys, "unraisablehook"), "requires sys.unraisablehook")
+    def test_detect_load_failure_cleans_up(self):
+        unraisable = []
+        old_hook = sys.unraisablehook
+        old_magic = os.environ.get("MAGIC")
+        sys.unraisablehook = unraisable.append
+        os.environ["MAGIC"] = os.path.join(TESTDATA_DIR, "missing.mgc")
+        try:
+            with self.assertRaises(magic.compat.error):
+                magic.compat.MagicDetect()
+        finally:
+            sys.unraisablehook = old_hook
+            if old_magic is None:
+                del os.environ["MAGIC"]
+            else:
+                os.environ["MAGIC"] = old_magic
+        self.assertEqual(unraisable, [])
+
     def test_detect_from_content_bytes_like(self):
         with open(self.filename, "rb") as fobj:
             data = fobj.read(4096)
