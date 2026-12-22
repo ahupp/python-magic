@@ -64,6 +64,12 @@ class MagicTestCase(unittest.TestCase):
             result = magic.detect_from_content(fobj.read(4096))
         self.assert_result(result)
 
+    def test_detect_from_content_bytes_like(self):
+        with open(self.filename, "rb") as fobj:
+            data = fobj.read(4096)
+        self.assert_result(magic.detect_from_content(bytearray(data)))
+        self.assert_result(magic.detect_from_content(memoryview(data)))
+
 
 if __name__ == "__main__":
     unittest.main()
