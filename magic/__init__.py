@@ -23,6 +23,8 @@ import threading
 
 from ctypes import c_char_p, c_int, c_size_t, c_void_p, byref, POINTER
 
+from ._buffer import prepare_buffer as _prepare_buffer
+
 
 class MagicException(Exception):
     def __init__(self, message):
@@ -133,19 +135,11 @@ class Magic:
 
     def from_buffer(self, buf):
         """
-        Identify the contents of `buf`
+        Identify the contents of `buf`. Do not modify it during detection.
         """
         with self.lock:
             try:
-                # if we're on python3, convert buf to bytes
-                # otherwise this string is passed as wchar*
-                # which is not what libmagic expects
-                # NEXTBREAK: only take bytes
-                if isinstance(buf, str) and str != bytes:
-                    buf = buf.encode("utf-8", errors="replace")
-                elif isinstance(buf, (bytearray, memoryview)):
-                    buf = bytes(buf)
-                return maybe_decode(magic_buffer(self.cookie, buf))
+                return maybe_decode(magic_buffer(self.cookie, _prepare_buffer(buf)))
             except MagicException as e:
                 return self._handle509Bug(e)
 
@@ -222,9 +216,9 @@ def from_file(filename, mime=False):
 
 def from_buffer(buffer, mime=False):
     """
-    Accepts a binary string and returns the detected filetype.  Return
-    value is the mimetype if mime=True, otherwise a human readable
-    name.
+    Identify bytes, bytearray, memoryview or UTF-8 encoded text. Do not
+    modify the buffer during detection. Return the MIME type if mime=True,
+    otherwise a human readable name.
 
     >>> with open("testdata/test.pdf", "rb") as pdf:
     ...     magic.from_buffer(pdf.read(2048), mime=True)

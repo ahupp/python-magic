@@ -70,6 +70,34 @@ class MagicTestCase(unittest.TestCase):
         self.assert_result(magic.detect_from_content(bytearray(data)))
         self.assert_result(magic.detect_from_content(memoryview(data)))
 
+    @unittest.skipUnless(sys.version_info[0] >= 3, "requires Python 3 buffer support")
+    def test_compat_borrows_writable_buffer(self):
+        import ctypes
+        from unittest.mock import patch
+        from magic import compat
+
+        with open(self.filename, "rb") as fobj:
+            data = bytearray(fobj.read(4096))
+        address = ctypes.addressof(ctypes.c_char.from_buffer(data))
+        native_buffer = compat._buffer
+        calls = []
+
+        def capture(cookie, buf, size):
+            calls.append((ctypes.addressof(buf), size))
+            return native_buffer(cookie, buf, size)
+
+        with patch.object(compat, "_buffer", capture):
+            self.assert_result(magic.detect_from_content(data))
+            handle = magic.open(magic.MAGIC_MIME_TYPE)
+            try:
+                handle.load()
+                self.assertEqual(
+                    handle.buffer(memoryview(data)), self.expected_mime_type
+                )
+            finally:
+                handle.close()
+        self.assertEqual(calls, [(address, len(data))] * 3)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,3 +1,4 @@
+import ctypes
 from dataclasses import dataclass
 from enum import Enum
 import os
@@ -7,6 +8,7 @@ import sys
 import tempfile
 from typing import List, Union
 import unittest
+from unittest.mock import patch
 
 import pytest
 
@@ -306,6 +308,41 @@ class MagicTest(unittest.TestCase):
         self.assertEqual(m.from_buffer(bytearray(data)), "application/pdf")
         self.assertEqual(m.from_buffer(memoryview(data)), "application/pdf")
         self.assertEqual(magic.from_buffer(bytearray(data), mime=True), "application/pdf")
+
+    def test_from_buffer_borrows_writable_storage(self):
+        data = bytearray(b"skip%PDF-1.2")
+        address = ctypes.addressof(ctypes.c_char.from_buffer(data))
+        calls = []
+
+        def capture(cookie, buf, size):
+            calls.append((ctypes.addressof(buf), size))
+            return b"application/pdf"
+
+        with patch.object(magic, "_magic_buffer", capture):
+            magic.from_buffer(data)
+            # The cast changes the element count while preserving the byte count.
+            magic.from_buffer(memoryview(data)[4:].cast("I"))
+        self.assertEqual(calls, [(address, 12), (address + 4, 8)])
+        data.append(0)  # The binding must release its export after the call.
+
+    def test_from_buffer_reuses_full_bytes_view(self):
+        data = b"%PDF-1.2"
+        with patch.object(magic, "_magic_buffer", return_value=b"PDF") as call:
+            magic.from_buffer(memoryview(data))
+            self.assertIs(call.call_args[0][1], data)
+
+    def test_from_buffer_view_contents(self):
+        data = b"%PDF-1.2"
+        for view in (
+            memoryview(b"prefix" + data)[6:],
+            memoryview(bytearray(data[::-1]))[::-1],
+            memoryview(bytearray(data)).cast("B", (2, 4)),
+            memoryview(bytearray()),
+        ):
+            with self.subTest(view=view):
+                self.assertEqual(
+                    magic.from_buffer(view), magic.from_buffer(view.tobytes())
+                )
 
     def test_getparam(self):
         m = magic.Magic(mime=True)
