@@ -10,6 +10,7 @@ from collections import namedtuple
 from ctypes import *
 
 from . import loader
+from ._buffer import prepare_buffer as _prepare_buffer
 
 _libraries = {}
 _libraries['magic'] = loader.load_lib()
@@ -164,17 +165,16 @@ class Magic(object):
         return Magic.__tostr(_descriptor(self._magic_t, fd))
 
     def buffer(self, buf):
+        # type: (bytes | bytearray | memoryview | str) -> str | None
         """
         Returns a textual description of the contents of the argument passed
         as a buffer or None if an error occurred and the MAGIC_ERROR flag
         is set. A call to errno() will return the numeric error code.
+        Keep the buffer contents unchanged until the call returns.
         """
-        # Match Magic.from_buffer: ctypes would pass str as a wide string,
-        # but libmagic expects a byte buffer and its byte length.
-        if isinstance(buf, str) and str != bytes:
-            buf = buf.encode('utf-8', errors='replace')
-        elif isinstance(buf, (bytearray, memoryview)):
-            buf = bytes(buf)
+        return self._describe_buffer(_prepare_buffer(buf))
+
+    def _describe_buffer(self, buf):
         return Magic.__tostr(_buffer(self._magic_t, buf, len(buf)))
 
     def error(self):
@@ -265,6 +265,7 @@ class Magic(object):
 
 
 def open(flags):
+    # type: (int) -> Magic | None
     """
     Returns a magic object on success and None on failure.
     Flags argument as for setflags.
@@ -348,11 +349,14 @@ def detect_from_fobj(fobj):
 
 
 def detect_from_content(byte_content):
-    '''Detect mime type, encoding and file type from bytes or UTF-8 encoded text
+    # type: (bytes | bytearray | memoryview | str) -> FileMagic
+    '''Detect mime type, encoding and file type from a buffer or text.
 
-    Returns a `FileMagic` namedtuple.
+    Do not modify the buffer during detection. Returns a `FileMagic` namedtuple.
     '''
 
     x = _detect_make()
-    return _create_filemagic(x.mime_magic.buffer(byte_content),
-                             x.none_magic.buffer(byte_content))
+    # Pack non-contiguous views only once for both lookups.
+    buf = _prepare_buffer(byte_content)
+    return _create_filemagic(x.mime_magic._describe_buffer(buf),
+                             x.none_magic._describe_buffer(buf))

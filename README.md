@@ -22,6 +22,13 @@ functionality is exposed to the command line by the Unix command
 'application/pdf'
 ```
 
+`from_buffer` and `detect_from_content` accept `bytes`, `bytearray`,
+`memoryview`, and text (encoded as UTF-8). On Python 3, the bindings pass
+bytearrays and writable C-contiguous views directly to libmagic. They also
+reuse the original bytes for a C-contiguous view covering an entire `bytes`
+object. Other views are copied. Keep the contents unchanged until the call
+returns, including when another thread has access to the buffer.
+
 There is also a `Magic` class that provides more direct control,
 including overriding the magic database file and turning on character
 encoding detection. The identification methods `from_file`, `from_buffer`, and `from_descriptor`
