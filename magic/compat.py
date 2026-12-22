@@ -279,6 +279,7 @@ class error(Exception):
 
 class MagicDetect(object):
     def __init__(self):
+        self.none_magic = None
         self.mime_magic = open(MAGIC_MIME)
         if self.mime_magic is None:
             raise error

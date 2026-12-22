@@ -64,6 +64,23 @@ class MagicTestCase(unittest.TestCase):
             result = magic.detect_from_content(fobj.read(4096))
         self.assert_result(result)
 
+    def test_detect_load_failure_cleans_up(self):
+        unraisable = []
+        old_hook = sys.unraisablehook
+        old_magic = os.environ.get("MAGIC")
+        sys.unraisablehook = unraisable.append
+        os.environ["MAGIC"] = "nonexistent"
+        try:
+            with self.assertRaises(magic.compat.error):
+                magic.compat.MagicDetect()
+        finally:
+            sys.unraisablehook = old_hook
+            if old_magic is None:
+                del os.environ["MAGIC"]
+            else:
+                os.environ["MAGIC"] = old_magic
+        self.assertEqual(unraisable, [])
+
 
 if __name__ == "__main__":
     unittest.main()
