@@ -133,7 +133,7 @@ class Magic(object):
         if isinstance(s, str):
             return s
         try:  # keep Python 2 compatibility
-            return str(s, 'utf-8')
+            return str(s, 'utf-8', 'backslashreplace')
         except TypeError:
             return str(s)
 

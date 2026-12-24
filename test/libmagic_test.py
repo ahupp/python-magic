@@ -1,5 +1,6 @@
 # coding: utf-8
 
+import gzip
 import unittest
 import os
 import magic
@@ -28,6 +29,17 @@ class MagicTestCase(unittest.TestCase):
         self.assertEqual(result.mime_type, self.expected_mime_type)
         self.assertEqual(result.encoding, self.expected_encoding)
         self.assertIn(result.name, self.expected_name)
+
+    def test_compat_non_utf8_description(self):
+        # A gzip header that stores a Latin-1 file name.
+        header = b"\x1f\x8b\x08\x08\x00\x00\x00\x00\x00\x03r\xe9sum\xe9.txt\x00"
+        m = magic.open(magic.MAGIC_RAW)
+        m.load()
+        try:
+            description = m.buffer(header + gzip.compress(b"hi")[10:])
+        finally:
+            m.close()
+        self.assertIn("gzip compressed data", description)
 
     def test_detect_from_filename(self):
         result = magic.detect_from_filename(self.filename)
