@@ -302,6 +302,9 @@ class MagicDetect(object):
             raise error
 
     def __del__(self):
+        # The native close binding may have been cleared at interpreter shutdown.
+        if _close is None:
+            return
         if self.mime_magic is not None:
             self.mime_magic.close()
         if self.none_magic is not None:

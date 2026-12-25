@@ -64,6 +64,17 @@ class MagicTestCase(unittest.TestCase):
             result = magic.detect_from_content(fobj.read(4096))
         self.assert_result(result)
 
+    def test_detect_cleanup_after_native_close_is_cleared(self):
+        from magic import compat
+
+        detector = compat.MagicDetect()
+        native_close = compat._close
+        try:
+            compat._close = None
+            detector.__del__()
+        finally:
+            compat._close = native_close
+
     def test_detect_from_content_bytes_like(self):
         with open(self.filename, "rb") as fobj:
             data = fobj.read(4096)
