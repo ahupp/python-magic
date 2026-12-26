@@ -33,6 +33,27 @@ class MagicTestCase(unittest.TestCase):
         result = magic.detect_from_filename(self.filename)
         self.assert_result(result)
 
+    @unittest.skipUnless(hasattr(os, "fspath"), "requires the path protocol")
+    def test_compat_accepts_pathlike_filenames(self):
+        class CustomPath(os.PathLike):
+            def __init__(self, path):
+                self.path = path
+
+            def __fspath__(self):
+                return self.path
+
+        handle = magic.open(magic.MAGIC_MIME_TYPE)
+        try:
+            self.assertEqual(handle.load(), 0)
+            for path in (self.filename, os.fsencode(self.filename)):
+                with self.subTest(path=path):
+                    self.assertEqual(
+                        handle.file(CustomPath(path)), self.expected_mime_type
+                    )
+                    self.assert_result(magic.detect_from_filename(CustomPath(path)))
+        finally:
+            handle.close()
+
     @unittest.skipUnless(sys.platform == "linux", "requires arbitrary filename bytes")
     def test_detect_from_filename_surrogateescape(self):
         with tempfile.TemporaryDirectory() as tmp:

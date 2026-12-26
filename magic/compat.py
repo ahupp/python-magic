@@ -9,7 +9,7 @@ from collections import namedtuple
 
 from ctypes import *
 
-from . import loader
+from . import coerce_filename, loader
 from ._buffer import prepare_buffer as _prepare_buffer
 
 _libraries = {}
@@ -139,14 +139,10 @@ class Magic(object):
 
     @staticmethod
     def __tobytes(b):
-        if b is None:
-            return None
-        if isinstance(b, bytes):
+        b = coerce_filename(b)
+        if b is None or isinstance(b, bytes):
             return b
-        try:  # keep Python 2 compatibility
-            return bytes(b, 'utf-8', 'surrogateescape')
-        except TypeError:
-            return bytes(b)
+        return bytes(b)
 
     def file(self, filename):
         """
