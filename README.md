@@ -125,10 +125,10 @@ To run tests locally across all available python versions:
 python -m tox
 ```
 
-Or to run just against a single version:
+To run just one environment, select it with `-e`. For example, for Python 3.12:
 
 ```
-python -m tox py
+python -m tox -e py312
 ```
 To run the tests across a variety of linux distributions (depends on Docker):
 
