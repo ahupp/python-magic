@@ -357,6 +357,17 @@ class MagicTest(unittest.TestCase):
         with open(os.path.join(self.TESTDATA_DIR, "name_use.jpg"), "rb") as f:
             m.from_buffer(f.read())
 
+    def test_name_max_is_only_raised(self):
+        # libmagic 5.46 and later default to more than 64, older ones to less
+        for default, expected in ((30, [64]), (64, []), (150, [])):
+            with self.subTest(default=default):
+                with patch.object(magic, "magic_getparam", return_value=default):
+                    with patch.object(magic, "magic_setparam") as setparam:
+                        magic.Magic()
+                self.assertEqual(
+                    [call[0][2] for call in setparam.call_args_list], expected
+                )
+
     def test_pathlike(self):
         if sys.version_info < (3, 6):
             return

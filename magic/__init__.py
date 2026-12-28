@@ -125,9 +125,12 @@ class Magic:
         # by bumping the limit up.  It's not clear if this is a general solution
         # or whether other internal limits should be increased, but given
         # the lack of other reports I'll assume this is rare.
+        # Newer libmagic defaults are above 64 (100 in 5.46, 150 in 5.47),
+        # so only ever raise the limit.
         if _has_param:
             try:
-                self.setparam(MAGIC_PARAM_NAME_MAX, 64)
+                if self.getparam(MAGIC_PARAM_NAME_MAX) < 64:
+                    self.setparam(MAGIC_PARAM_NAME_MAX, 64)
             except MagicException as e:
                 # some versions of libmagic fail this call,
                 # so rather than fail hard just use default behavior
