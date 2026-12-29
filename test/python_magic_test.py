@@ -187,6 +187,15 @@ CASES = {
 class MagicTest(unittest.TestCase):
     TESTDATA_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "testdata"))
 
+    def test_unsupported_extension_fails_before_opening_libmagic(self):
+        with patch.object(magic, "magic_open") as mock_open, patch.object(
+            magic, "magic_load"
+        ) as mock_load, patch.object(magic, "_has_version", False):
+            with self.assertRaises(NotImplementedError):
+                magic.Magic(extension=True)
+        mock_open.assert_not_called()
+        mock_load.assert_not_called()
+
     def test_version(self):
         try:
             self.assertTrue(magic.version() > 0)
