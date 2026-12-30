@@ -278,11 +278,11 @@ def maybe_decode(s):
 
 
 try:
-    from os import PathLike
+    from os import PathLike, fspath
 
     def unpath(filename):
         if isinstance(filename, PathLike):
-            return filename.__fspath__()
+            return fspath(filename)
         else:
             return filename
 except ImportError:
@@ -292,23 +292,20 @@ except ImportError:
 
 
 def coerce_filename(filename):
+    """Return a filename as bytes, or preserve an explicit None."""
     if filename is None:
         return None
 
     filename = unpath(filename)
-
-    # ctypes will implicitly convert unicode strings to bytes with
-    # .encode('ascii').  If you use the filesystem encoding
-    # then you'll get inconsistent behavior (crashes) depending on the user's
-    # LANG environment variable
-    # NEXTBREAK: remove
-    is_unicode = (sys.version_info[0] <= 2 and isinstance(filename, unicode)) or (
-        sys.version_info[0] >= 3 and isinstance(filename, str)
-    )
-    if is_unicode:
-        return filename.encode("utf-8", "surrogateescape")
-    else:
+    if isinstance(filename, bytes):
         return filename
+
+    # Use UTF-8 regardless of the process locale and preserve escaped bytes.
+    text_type = unicode if sys.version_info[0] < 3 else str
+    if isinstance(filename, text_type):
+        return text_type.encode(filename, "utf-8", "surrogateescape")
+
+    raise TypeError("expected str, bytes or os.PathLike, got %s" % type(filename).__name__)
 
 
 magic_open = libmagic.magic_open
