@@ -41,6 +41,16 @@ class MagicTestCase(unittest.TestCase):
             m.close()
         self.assertIn("gzip compressed data", description)
 
+    @unittest.skipUnless(sys.version_info[0] >= 3, "requires Python 3 str")
+    def test_compat_escapes_invalid_utf8_bytes(self):
+        from unittest.mock import patch
+        from magic import compat
+
+        handle = magic.open(magic.MAGIC_RAW)
+        self.addCleanup(handle.close)
+        with patch.object(compat, "_buffer", return_value=b"caf\xc3\xa9-\xe9.txt"):
+            self.assertEqual(handle.buffer(b"data"), r"café-\xe9.txt")
+
     def test_detect_from_filename(self):
         result = magic.detect_from_filename(self.filename)
         self.assert_result(result)
