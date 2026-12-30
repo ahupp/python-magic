@@ -137,20 +137,13 @@ class Magic(object):
         except TypeError:
             return str(s)
 
-    @staticmethod
-    def __tobytes(b):
-        b = coerce_filename(b)
-        if b is None or isinstance(b, bytes):
-            return b
-        return bytes(b)
-
     def file(self, filename):
         """
         Returns a textual description of the contents of the argument passed
         as a filename or None if an error occurred and the MAGIC_ERROR flag
         is set. A call to errno() will return the numeric error code.
         """
-        return Magic.__tostr(_file(self._magic_t, Magic.__tobytes(filename)))
+        return Magic.__tostr(_file(self._magic_t, coerce_filename(filename)))
 
     def descriptor(self, fd):
         """
@@ -199,7 +192,7 @@ class Magic(object):
 
         Returns 0 on success and -1 on failure.
         """
-        return _load(self._magic_t, Magic.__tobytes(filename))
+        return _load(self._magic_t, coerce_filename(filename))
 
     def compile(self, dbs):
         """
@@ -210,7 +203,7 @@ class Magic(object):
 
         Returns 0 on success and -1 on failure.
         """
-        return _compile(self._magic_t, Magic.__tobytes(dbs))
+        return _compile(self._magic_t, coerce_filename(dbs))
 
     def check(self, dbs):
         """
@@ -220,7 +213,7 @@ class Magic(object):
 
         Returns 0 on success and -1 on failure.
         """
-        return _check(self._magic_t, Magic.__tobytes(dbs))
+        return _check(self._magic_t, coerce_filename(dbs))
 
     def list(self, dbs):
         """
@@ -230,7 +223,7 @@ class Magic(object):
 
         Returns 0 on success and -1 on failure.
         """
-        return _list(self._magic_t, Magic.__tobytes(dbs))
+        return _list(self._magic_t, coerce_filename(dbs))
 
     def errno(self):
         """

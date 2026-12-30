@@ -55,6 +55,19 @@ class MagicTestCase(unittest.TestCase):
         result = magic.detect_from_filename(self.filename)
         self.assert_result(result)
 
+    def test_coerce_filename(self):
+        class Text(type(u"")):
+            def encode(self, *args):
+                raise AssertionError("use the built-in encoder")
+
+        filename = b"caf\xc3\xa9"
+        self.assertIsNone(magic.coerce_filename(None))
+        self.assertIs(magic.coerce_filename(filename), filename)
+        self.assertEqual(magic.coerce_filename(Text(u"caf\xe9")), filename)
+        for invalid in (3, bytearray(filename)):
+            with self.assertRaises(TypeError):
+                magic.coerce_filename(invalid)
+
     @unittest.skipUnless(hasattr(os, "fspath"), "requires the path protocol")
     def test_compat_accepts_pathlike_filenames(self):
         class CustomPath(os.PathLike):
@@ -73,6 +86,8 @@ class MagicTestCase(unittest.TestCase):
                         handle.file(CustomPath(path)), self.expected_mime_type
                     )
                     self.assert_result(magic.detect_from_filename(CustomPath(path)))
+            with self.assertRaises(TypeError):
+                handle.load(CustomPath(None))
         finally:
             handle.close()
 
