@@ -21,7 +21,6 @@ import sys
 import os
 import threading
 
-from locale import getpreferredencoding
 from ctypes import c_char_p, c_int, c_size_t, c_void_p, byref, POINTER
 
 from ._buffer import prepare_buffer as _prepare_buffer
@@ -311,8 +310,8 @@ def coerce_filename(filename):
         return filename
 
     # Use UTF-8 regardless of the process locale and preserve escaped bytes.
-    # On Windows, libmagic opens paths with the narrow (ANSI codepage) api.
-    encoding = getpreferredencoding() if sys.platform == "win32" else "utf-8"
+    # On Windows, libmagic opens paths with the narrow api, so use the ANSI codepage.
+    encoding = "mbcs" if sys.platform == "win32" else "utf-8"
     text_type = unicode if sys.version_info[0] < 3 else str
     if isinstance(filename, text_type):
         return text_type.encode(filename, encoding, "surrogateescape")
