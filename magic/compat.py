@@ -11,7 +11,8 @@ from collections import namedtuple
 
 from ctypes import *
 
-from . import loader
+from . import coerce_filename, loader
+from ._buffer import prepare_buffer as _prepare_buffer
 
 _libraries = {}
 _libraries['magic'] = loader.load_lib()
@@ -141,20 +142,9 @@ class Magic(object):
         if isinstance(s, str):
             return s
         try:  # keep Python 2 compatibility
-            return str(s, 'utf-8')
+            return str(s, 'utf-8', 'backslashreplace')
         except TypeError:
             return str(s)
-
-    @staticmethod
-    def __tobytes(b):
-        if b is None:
-            return None
-        if isinstance(b, bytes):
-            return b
-        try:  # keep Python 2 compatibility
-            return bytes(b, 'utf-8', 'surrogateescape')
-        except TypeError:
-            return bytes(b)
 
     def file(self, filename):
         """
@@ -162,7 +152,7 @@ class Magic(object):
         as a filename or None if an error occurred and the MAGIC_ERROR flag
         is set. A call to errno() will return the numeric error code.
         """
-        return Magic.__tostr(_file(self._magic_t, Magic.__tobytes(filename)))
+        return Magic.__tostr(_file(self._magic_t, coerce_filename(filename)))
 
     def descriptor(self, fd):
         """
@@ -173,11 +163,16 @@ class Magic(object):
         return Magic.__tostr(_descriptor(self._magic_t, fd))
 
     def buffer(self, buf):
+        # type: (bytes | bytearray | memoryview | str) -> str | None
         """
         Returns a textual description of the contents of the argument passed
         as a buffer or None if an error occurred and the MAGIC_ERROR flag
         is set. A call to errno() will return the numeric error code.
+        Keep the buffer contents unchanged until the call returns.
         """
+        return self._describe_buffer(_prepare_buffer(buf))
+
+    def _describe_buffer(self, buf):
         return Magic.__tostr(_buffer(self._magic_t, buf, len(buf)))
 
     def error(self):
@@ -206,7 +201,7 @@ class Magic(object):
 
         Returns 0 on success and -1 on failure.
         """
-        return _load(self._magic_t, Magic.__tobytes(filename))
+        return _load(self._magic_t, coerce_filename(filename))
 
     def compile(self, dbs):
         """
@@ -217,7 +212,7 @@ class Magic(object):
 
         Returns 0 on success and -1 on failure.
         """
-        return _compile(self._magic_t, Magic.__tobytes(dbs))
+        return _compile(self._magic_t, coerce_filename(dbs))
 
     def check(self, dbs):
         """
@@ -227,7 +222,7 @@ class Magic(object):
 
         Returns 0 on success and -1 on failure.
         """
-        return _check(self._magic_t, Magic.__tobytes(dbs))
+        return _check(self._magic_t, coerce_filename(dbs))
 
     def list(self, dbs):
         """
@@ -237,7 +232,7 @@ class Magic(object):
 
         Returns 0 on success and -1 on failure.
         """
-        return _list(self._magic_t, Magic.__tobytes(dbs))
+        return _list(self._magic_t, coerce_filename(dbs))
 
     def errno(self):
         """
@@ -268,6 +263,7 @@ class Magic(object):
 
 
 def open(flags):
+    # type: (int) -> Magic | None
     """
     Returns a magic object on success and None on failure.
     Flags argument as for setflags.
@@ -284,6 +280,7 @@ class error(Exception):
 
 class MagicDetect(object):
     def __init__(self):
+        self.none_magic = None
         self.mime_magic = open(MAGIC_MIME)
         if self.mime_magic is None:
             raise error
@@ -351,11 +348,14 @@ def detect_from_fobj(fobj):
 
 
 def detect_from_content(byte_content):
-    '''Detect mime type, encoding and file type from bytes
+    # type: (bytes | bytearray | memoryview | str) -> FileMagic
+    '''Detect mime type, encoding and file type from a buffer or text.
 
-    Returns a `FileMagic` namedtuple.
+    Do not modify the buffer during detection. Returns a `FileMagic` namedtuple.
     '''
 
     x = _detect_make()
-    return _create_filemagic(x.mime_magic.buffer(byte_content),
-                             x.none_magic.buffer(byte_content))
+    # Pack non-contiguous views only once for both lookups.
+    buf = _prepare_buffer(byte_content)
+    return _create_filemagic(x.mime_magic._describe_buffer(buf),
+                             x.none_magic._describe_buffer(buf))

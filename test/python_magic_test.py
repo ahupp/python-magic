@@ -1,3 +1,4 @@
+import ctypes
 from dataclasses import dataclass
 from enum import Enum
 import os
@@ -7,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from typing import List, Optional
+from unittest.mock import patch
 
 try:
     from concurrent.futures import ThreadPoolExecutor
@@ -183,6 +185,15 @@ CASES = {
 class MagicTest(unittest.TestCase):
     TESTDATA_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "testdata"))
 
+    def test_unsupported_extension_fails_before_opening_libmagic(self):
+        with patch.object(magic, "magic_open") as mock_open, patch.object(
+            magic, "magic_load"
+        ) as mock_load, patch.object(magic, "_has_version", False):
+            with self.assertRaises(NotImplementedError):
+                magic.Magic(extension=True)
+        mock_open.assert_not_called()
+        mock_load.assert_not_called()
+
     def test_version(self):
         try:
             self.assertTrue(magic.version() > 0)
@@ -302,6 +313,49 @@ class MagicTest(unittest.TestCase):
             m.from_buffer(StrSubclass(script)), "application/octet-stream"
         )
 
+    def test_from_buffer_bytes_like(self):
+        m = magic.Magic(mime=True)
+        with open(os.path.join(self.TESTDATA_DIR, "test.pdf"), "rb") as f:
+            data = f.read()
+        self.assertEqual(m.from_buffer(bytearray(data)), "application/pdf")
+        self.assertEqual(m.from_buffer(memoryview(data)), "application/pdf")
+        self.assertEqual(magic.from_buffer(bytearray(data), mime=True), "application/pdf")
+
+    def test_from_buffer_borrows_writable_storage(self):
+        data = bytearray(b"skip%PDF-1.2")
+        address = ctypes.addressof(ctypes.c_char.from_buffer(data))
+        calls = []
+
+        def capture(cookie, buf, size):
+            calls.append((ctypes.addressof(buf), size))
+            return b"application/pdf"
+
+        with patch.object(magic, "_magic_buffer", capture):
+            magic.from_buffer(data)
+            # The cast changes the element count while preserving the byte count.
+            magic.from_buffer(memoryview(data)[4:].cast("I"))
+        self.assertEqual(calls, [(address, 12), (address + 4, 8)])
+        data.append(0)  # The binding must release its export after the call.
+
+    def test_from_buffer_reuses_full_bytes_view(self):
+        data = b"%PDF-1.2"
+        with patch.object(magic, "_magic_buffer", return_value=b"PDF") as call:
+            magic.from_buffer(memoryview(data))
+            self.assertIs(call.call_args[0][1], data)
+
+    def test_from_buffer_view_contents(self):
+        data = b"%PDF-1.2"
+        for view in (
+            memoryview(b"prefix" + data)[6:],
+            memoryview(bytearray(data[::-1]))[::-1],
+            memoryview(bytearray(data)).cast("B", (2, 4)),
+            memoryview(bytearray()),
+        ):
+            with self.subTest(view=view):
+                self.assertEqual(
+                    magic.from_buffer(view), magic.from_buffer(view.tobytes())
+                )
+
     def test_getparam(self):
         m = magic.Magic(mime=True)
         try:
@@ -319,6 +373,17 @@ class MagicTest(unittest.TestCase):
         m = magic.Magic()
         with open(os.path.join(self.TESTDATA_DIR, "name_use.jpg"), "rb") as f:
             m.from_buffer(f.read())
+
+    def test_name_max_is_only_raised(self):
+        # libmagic 5.46 and later default to more than 64, older ones to less
+        for default, expected in ((30, [64]), (64, []), (150, [])):
+            with self.subTest(default=default):
+                with patch.object(magic, "magic_getparam", return_value=default):
+                    with patch.object(magic, "magic_setparam") as setparam:
+                        magic.Magic()
+                self.assertEqual(
+                    [call[0][2] for call in setparam.call_args_list], expected
+                )
 
     def test_pathlike(self):
         if sys.version_info < (3, 6):

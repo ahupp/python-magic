@@ -24,6 +24,8 @@ import threading
 from locale import getpreferredencoding
 from ctypes import c_char_p, c_int, c_size_t, c_void_p, byref, POINTER
 
+from ._buffer import prepare_buffer as _prepare_buffer
+
 
 class MagicException(Exception):
     def __init__(self, message):
@@ -68,6 +70,13 @@ class Magic:
         raw - Do not try to decode "non-printable" chars.
         extension - Print a slash-separated list of valid extensions for the file type found.
         """
+        # MAGIC_EXTENSION was added in 523 or 524, so bail if
+        # it doesn't appear to be available
+        if extension and (not _has_version or version() < 524):
+            raise NotImplementedError(
+                "MAGIC_EXTENSION is not supported in this version of libmagic"
+            )
+
         self.flags = MAGIC_NONE
         if mime:
             self.flags |= MAGIC_MIME_TYPE
@@ -117,22 +126,18 @@ class Magic:
                 magic_file = mime_db
         magic_load(self.cookie, magic_file)
 
-        # MAGIC_EXTENSION was added in 523 or 524, so bail if
-        # it doesn't appear to be available
-        if extension and (not _has_version or version() < 524):
-            raise NotImplementedError(
-                "MAGIC_EXTENSION is not supported in this version of libmagic"
-            )
-
         # For https://github.com/ahupp/python-magic/issues/190
         # libmagic has fixed internal limits that some files exceed, causing
         # an error.  We can avoid this (at least for the sample file given)
         # by bumping the limit up.  It's not clear if this is a general solution
         # or whether other internal limits should be increased, but given
         # the lack of other reports I'll assume this is rare.
+        # Newer libmagic defaults are above 64 (100 in 5.46, 150 in 5.47),
+        # so only ever raise the limit.
         if _has_param:
             try:
-                self.setparam(MAGIC_PARAM_NAME_MAX, 64)
+                if self.getparam(MAGIC_PARAM_NAME_MAX) < 64:
+                    self.setparam(MAGIC_PARAM_NAME_MAX, 64)
             except MagicException as e:
                 # some versions of libmagic fail this call,
                 # so rather than fail hard just use default behavior
@@ -140,17 +145,11 @@ class Magic:
 
     def from_buffer(self, buf):
         """
-        Identify the contents of `buf`
+        Identify the contents of `buf`. Do not modify it during detection.
         """
         with self.lock:
             try:
-                # if we're on python3, convert buf to bytes
-                # otherwise this string is passed as wchar*
-                # which is not what libmagic expects
-                # NEXTBREAK: only take bytes
-                if isinstance(buf, str) and str != bytes:
-                    buf = buf.encode("utf-8", errors="replace")
-                return maybe_decode(magic_buffer(self.cookie, buf))
+                return maybe_decode(magic_buffer(self.cookie, _prepare_buffer(buf)))
             except MagicException as e:
                 return self._handle509Bug(e)
 
@@ -227,9 +226,9 @@ def from_file(filename, mime=False):
 
 def from_buffer(buffer, mime=False):
     """
-    Accepts a binary string and returns the detected filetype.  Return
-    value is the mimetype if mime=True, otherwise a human readable
-    name.
+    Identify bytes, bytearray, memoryview or UTF-8 encoded text. Do not
+    modify the buffer during detection. Return the MIME type if mime=True,
+    otherwise a human readable name.
 
     >>> with open("testdata/test.pdf", "rb") as pdf:
     ...     magic.from_buffer(pdf.read(2048), mime=True)
@@ -289,11 +288,11 @@ def maybe_decode(s):
 
 
 try:
-    from os import PathLike
+    from os import PathLike, fspath
 
     def unpath(filename):
         if isinstance(filename, PathLike):
-            return filename.__fspath__()
+            return fspath(filename)
         else:
             return filename
 except ImportError:
@@ -303,23 +302,22 @@ except ImportError:
 
 
 def coerce_filename(filename):
+    """Return a filename as bytes, or preserve an explicit None."""
     if filename is None:
         return None
 
     filename = unpath(filename)
-
-    # ctypes will implicitly convert unicode strings to bytes with
-    # .encode('ascii').  If you use the filesystem encoding
-    # then you'll get inconsistent behavior (crashes) depending on the user's
-    # LANG environment variable
-    # NEXTBREAK: remove
-    is_unicode = (sys.version_info[0] <= 2 and isinstance(filename, unicode)) or (
-        sys.version_info[0] >= 3 and isinstance(filename, str)
-    )
-    if is_unicode:
-        return filename.encode(getpreferredencoding(), "surrogateescape")
-    else:
+    if isinstance(filename, bytes):
         return filename
+
+    # Use UTF-8 regardless of the process locale and preserve escaped bytes.
+    # On Windows, libmagic opens paths with the narrow (ANSI codepage) api.
+    encoding = getpreferredencoding() if sys.platform == "win32" else "utf-8"
+    text_type = unicode if sys.version_info[0] < 3 else str
+    if isinstance(filename, text_type):
+        return text_type.encode(filename, encoding, "surrogateescape")
+
+    raise TypeError("expected str, bytes or os.PathLike, got %s" % type(filename).__name__)
 
 
 magic_open = libmagic.magic_open
