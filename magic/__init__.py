@@ -117,6 +117,12 @@ class Magic:
         self.cookie = magic_open(self.flags)
         self.lock = threading.Lock()
 
+        if magic_file is None and not os.environ.get("MAGIC"):
+            # wheels package the mime database in this directory
+            # prefer it when no magic file is specified by the user
+            mime_db = os.path.join(os.path.dirname(__file__), "magic.mgc")
+            if os.path.exists(mime_db):
+                magic_file = mime_db
         magic_load(self.cookie, magic_file)
 
         # For https://github.com/ahupp/python-magic/issues/190
@@ -304,9 +310,11 @@ def coerce_filename(filename):
         return filename
 
     # Use UTF-8 regardless of the process locale and preserve escaped bytes.
+    # On Windows, libmagic opens paths with the narrow api, so use the ANSI codepage.
+    encoding = "mbcs" if sys.platform == "win32" else "utf-8"
     text_type = unicode if sys.version_info[0] < 3 else str
     if isinstance(filename, text_type):
-        return text_type.encode(filename, "utf-8", "surrogateescape")
+        return text_type.encode(filename, encoding, "surrogateescape")
 
     raise TypeError("expected str, bytes or os.PathLike, got %s" % type(filename).__name__)
 

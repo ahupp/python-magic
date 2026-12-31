@@ -55,12 +55,21 @@ class MagicTestCase(unittest.TestCase):
         result = magic.detect_from_filename(self.filename)
         self.assert_result(result)
 
+    @unittest.skipUnless(sys.version_info[0] >= 3, "requires TemporaryDirectory")
+    def test_from_file_non_ascii_filename(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, u"caf\xe9.pdf")
+            shutil.copyfile(self.filename, path)
+            self.assertEqual(magic.from_file(path, mime=True), self.expected_mime_type)
+            self.assert_result(magic.detect_from_filename(path))
+
     def test_coerce_filename(self):
         class Text(type(u"")):
             def encode(self, *args):
                 raise AssertionError("use the built-in encoder")
 
-        filename = b"caf\xc3\xa9"
+        encoding = "mbcs" if sys.platform == "win32" else "utf-8"
+        filename = u"caf\xe9".encode(encoding)
         self.assertIsNone(magic.coerce_filename(None))
         self.assertIs(magic.coerce_filename(filename), filename)
         self.assertEqual(magic.coerce_filename(Text(u"caf\xe9")), filename)

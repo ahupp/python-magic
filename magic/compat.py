@@ -4,6 +4,8 @@
 Python bindings for libmagic
 '''
 
+import ctypes
+import os
 import threading
 from collections import namedtuple
 
@@ -192,6 +194,12 @@ class Magic(object):
 
         Returns 0 on success and -1 on failure.
         """
+        if filename is None and not os.environ.get("MAGIC"):
+            # wheels package the mime database in this directory
+            # prefer it when no magic file is specified by the user
+            mime_db = os.path.join(os.path.dirname(__file__), "magic.mgc")
+            if os.path.exists(mime_db):
+                filename = mime_db
         return _load(self._magic_t, coerce_filename(filename))
 
     def compile(self, dbs):
